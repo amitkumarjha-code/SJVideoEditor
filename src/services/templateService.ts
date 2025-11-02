@@ -11,8 +11,7 @@ import {
     TemplateSortOrder,
     TemplateStats,
     TemplateValidationResult,
-    TemplateExportData,
-    BUILTIN_TEMPLATE_IDS
+    TemplateExportData
 } from '../types/template';
 import { builtInTemplates } from './builtInTemplates';
 

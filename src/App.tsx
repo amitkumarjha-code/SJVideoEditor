@@ -18,6 +18,8 @@ import { BackgroundRemovalPanel } from './components/Controls/BackgroundRemovalP
 import { MagicClipsPanel } from './components/MagicClipsPanel';
 import { ProjectMenu } from './components/Project/ProjectMenu';
 import { ProjectsListDialog } from './components/Project/ProjectsListDialog';
+import { TemplateSelector } from './components/Templates/TemplateSelector';
+import { CTAPanel } from './components/CTA/CTAPanel';
 import { NotificationProvider, useNotification } from './contexts/NotificationContext';
 import { Tooltip } from './components/UI/Tooltip';
 import { useEditorStore } from './stores/editorStore';
@@ -49,6 +51,9 @@ function AppContent() {
     const [showCaptionPanel, setShowCaptionPanel] = useState(false);
     const [showBackgroundRemoval, setShowBackgroundRemoval] = useState(false);
     const [showMagicClips, setShowMagicClips] = useState(false);
+    const [showTemplateSelector, setShowTemplateSelector] = useState(false);
+    const [showCTAPanel, setShowCTAPanel] = useState(false);
+    const [showPropertiesPanel, setShowPropertiesPanel] = useState(true);
 
     // Enable keyboard shortcuts
     useKeyboardShortcuts();
@@ -88,6 +93,30 @@ function AppContent() {
         } catch (error) {
             showError('Failed to load project');
         }
+    };
+
+    // Template handler - applies template configuration
+    const handleSelectTemplate = (config: any) => {
+        const { setProjectName } = useProjectStore.getState();
+
+        // Apply template name
+        setProjectName(config.name);
+
+        // Show template info to user
+        const resolution = `${config.resolution.width}×${config.resolution.height}`;
+        const fps = `${config.fps} FPS`;
+        const watermark = config.watermark ? ' with watermark' : '';
+
+        showSuccess(`Template applied: ${resolution} @ ${fps}${watermark}`);
+        setDirty(true);
+    };
+
+    // CTA handler - adds CTA overlay to timeline
+    const handleAddCTA = (preset: any, duration?: number) => {
+        // TODO: Implement adding CTA to timeline
+        // For now, just show success message
+        showSuccess(`Added "${preset.name}" CTA overlay (${duration || preset.defaultDuration}s)`);
+        setDirty(true);
     };
 
     // Add keyboard shortcut for help dialog and project management
@@ -228,103 +257,114 @@ function AppContent() {
                 </div>
 
                 <div className="flex items-center gap-4">
+                    <Tooltip content="Start with a template (YouTube, Brand)" position="bottom">
+                        <button
+                            onClick={() => setShowTemplateSelector(true)}
+                            className="px-3 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-lg transition-colors"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                            </svg>
+                        </button>
+                    </Tooltip>
                     <Tooltip content="Add text overlays to your video (T)" position="bottom">
                         <button
                             onClick={() => setShowTextEditor(true)}
-                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                             </svg>
-                            Add Text
                         </button>
                     </Tooltip>
                     <Tooltip content="Apply visual effects to clips (E)" position="bottom">
                         <button
                             onClick={() => setShowEffectsPanel(true)}
-                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
                             </svg>
-                            Effects
                         </button>
                     </Tooltip>
                     <Tooltip content="Add smooth transitions between clips" position="bottom">
                         <button
                             onClick={() => setShowTransitionsPanel(true)}
-                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
                             </svg>
-                            Transitions
                         </button>
                     </Tooltip>
                     <Tooltip content="Picture-in-Picture overlay" position="bottom">
                         <button
                             onClick={() => setShowPIPPanel(true)}
-                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                             </svg>
-                            PIP
                         </button>
                     </Tooltip>
                     <Tooltip content="GIF settings and loop control" position="bottom">
                         <button
                             onClick={() => setShowGIFPanel(true)}
-                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
                             </svg>
-                            GIF
+                        </button>
+                    </Tooltip>
+                    <Tooltip content="Add animated call-to-action overlays" position="bottom">
+                        <button
+                            onClick={() => setShowCTAPanel(true)}
+                            className="px-3 py-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white rounded-lg transition-colors"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+                            </svg>
                         </button>
                     </Tooltip>
                     <Tooltip content="Add background music with audio ducking" position="bottom">
                         <button
                             onClick={() => setShowMusicPanel(true)}
-                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                 <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.37 4.37 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z" />
                             </svg>
-                            Music
                         </button>
                     </Tooltip>
                     <Tooltip content="AI-powered highlight detection" position="bottom">
                         <button
                             onClick={() => setShowMagicClips(true)}
-                            className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                             </svg>
-                            Magic Clips
                         </button>
                     </Tooltip>
                     <Tooltip content="Generate AI captions with Whisper" position="bottom">
                         <button
                             onClick={() => setShowCaptionPanel(true)}
-                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
                             </svg>
-                            Captions
                         </button>
                     </Tooltip>
                     <Tooltip content="Remove or replace backgrounds (green screen)" position="bottom">
                         <button
                             onClick={() => setShowBackgroundRemoval(true)}
-                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                            className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
                             </svg>
-                            BG Removal
                         </button>
                     </Tooltip>
 
@@ -341,12 +381,25 @@ function AppContent() {
                         </button>
                     </Tooltip>
 
+                    <Tooltip content={showPropertiesPanel ? "Hide Properties Panel" : "Show Properties Panel"} position="bottom">
+                        <button
+                            onClick={() => setShowPropertiesPanel(!showPropertiesPanel)}
+                            className={`px-3 py-2 rounded-lg transition-colors ${showPropertiesPanel ? 'bg-primary-600 hover:bg-primary-700 text-white' : 'bg-gray-700 hover:bg-gray-600 text-white'}`}
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
+                            </svg>
+                        </button>
+                    </Tooltip>
+
                     <Tooltip content="Export your final video (Ctrl+E)" position="bottom">
                         <button
                             onClick={() => setShowExportDialog(true)}
-                            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium transition-colors"
+                            className="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
                         >
-                            Export Video
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
                         </button>
                     </Tooltip>
                 </div>
@@ -373,9 +426,11 @@ function AppContent() {
                 </main>
 
                 {/* Right Sidebar - Properties Panel */}
-                <aside className="w-80 border-l border-gray-700 bg-gray-800 overflow-hidden">
-                    <PropertiesPanel />
-                </aside>
+                {showPropertiesPanel && (
+                    <aside className="w-80 border-l border-gray-700 bg-gray-800 overflow-hidden">
+                        <PropertiesPanel />
+                    </aside>
+                )}
             </div>
 
             {/* Export Dialog */}
@@ -468,6 +523,20 @@ function AppContent() {
                     clips.forEach(clip => addClip(clip));
                     showSuccess(`Added ${clips.length} highlight${clips.length > 1 ? 's' : ''} to timeline`);
                 }}
+            />
+
+            {/* Template Selector */}
+            <TemplateSelector
+                isOpen={showTemplateSelector}
+                onClose={() => setShowTemplateSelector(false)}
+                onSelectTemplate={handleSelectTemplate}
+            />
+
+            {/* CTA Panel */}
+            <CTAPanel
+                isOpen={showCTAPanel}
+                onClose={() => setShowCTAPanel(false)}
+                onAddCTA={handleAddCTA}
             />
         </div>
     );

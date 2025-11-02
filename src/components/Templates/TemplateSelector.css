@@ -1,0 +1,322 @@
+/**
+ * Template Selector Styles
+ */
+
+/* Overlay */
+.template-selector-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* Modal Container */
+.template-selector-modal {
+    background: #1e1e1e;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 900px;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Header */
+.template-selector-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 24px 28px;
+    border-bottom: 1px solid #333;
+}
+
+.template-selector-header h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    color: #fff;
+}
+
+.close-button {
+    background: none;
+    border: none;
+    font-size: 32px;
+    color: #888;
+    cursor: pointer;
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+
+.close-button:hover {
+    background: #333;
+    color: #fff;
+}
+
+/* Category Tabs */
+.template-category-tabs {
+    display: flex;
+    gap: 8px;
+    padding: 20px 28px 0;
+}
+
+.category-tab {
+    flex: 1;
+    padding: 12px 16px;
+    background: #2a2a2a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    color: #aaa;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.category-tab:hover {
+    background: #333;
+    color: #fff;
+    border-color: #444;
+}
+
+.category-tab.active {
+    background: linear-gradient(135deg, #06b6d4, #3b82f6);
+    border-color: #3b82f6;
+    color: #fff;
+}
+
+/* Category Description */
+.category-description {
+    padding: 12px 28px;
+    color: #888;
+    font-size: 13px;
+    text-align: center;
+}
+
+/* Template Cards Grid */
+.template-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+    padding: 20px 28px;
+}
+
+/* Individual Template Card */
+.template-card {
+    background: #252525;
+    border: 1px solid #333;
+    border-radius: 10px;
+    overflow: hidden;
+    transition: all 0.3s;
+    cursor: pointer;
+}
+
+.template-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    border-color: #444;
+}
+
+/* Preview Box */
+.template-preview {
+    background: #1a1a1a;
+    padding: 20px;
+    border-bottom: 1px solid #333;
+}
+
+.preview-aspect-ratio {
+    width: 100%;
+    background: linear-gradient(135deg, #0a0a0a, #1a1a1a);
+    border: 2px dashed #333;
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+}
+
+.preview-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.preview-resolution {
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.preview-fps {
+    font-size: 12px;
+    color: #06b6d4;
+    font-weight: 600;
+    background: rgba(6, 182, 212, 0.15);
+    padding: 4px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(6, 182, 212, 0.3);
+}
+
+.preview-watermark {
+    font-family: Arial, sans-serif;
+}
+
+/* Template Info */
+.template-info {
+    padding: 20px;
+}
+
+.template-name {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+}
+
+.template-description {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: #888;
+    line-height: 1.5;
+}
+
+/* Feature Badges */
+.template-features {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.feature-badge {
+    font-size: 11px;
+    padding: 4px 8px;
+    background: #2a2a2a;
+    border: 1px solid #333;
+    border-radius: 12px;
+    color: #aaa;
+    white-space: nowrap;
+}
+
+.feature-badge.watermark-badge {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.2));
+    border-color: rgba(6, 182, 212, 0.3);
+    color: #06b6d4;
+}
+
+/* Use Template Button */
+.use-template-button {
+    width: 100%;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, #06b6d4, #3b82f6);
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.use-template-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(6, 182, 212, 0.4);
+}
+
+.use-template-button:active {
+    transform: translateY(0);
+}
+
+/* Footer */
+.template-selector-footer {
+    padding: 16px 28px 24px;
+    text-align: center;
+    border-top: 1px solid #333;
+}
+
+.template-selector-footer p {
+    margin: 0;
+    font-size: 12px;
+    color: #666;
+}
+
+/* Scrollbar Styling */
+.template-selector-modal::-webkit-scrollbar {
+    width: 8px;
+}
+
+.template-selector-modal::-webkit-scrollbar-track {
+    background: #1a1a1a;
+}
+
+.template-selector-modal::-webkit-scrollbar-thumb {
+    background: #333;
+    border-radius: 4px;
+}
+
+.template-selector-modal::-webkit-scrollbar-thumb:hover {
+    background: #444;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .template-selector-modal {
+        width: 95%;
+        max-height: 90vh;
+    }
+
+    .template-cards {
+        grid-template-columns: 1fr;
+        padding: 16px 20px;
+    }
+
+    .template-selector-header,
+    .template-category-tabs,
+    .category-description,
+    .template-selector-footer {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+}

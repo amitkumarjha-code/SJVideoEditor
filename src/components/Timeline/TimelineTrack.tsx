@@ -10,7 +10,7 @@ interface TimelineTrackProps {
 }
 
 export const TimelineTrack: React.FC<TimelineTrackProps> = ({ track }) => {
-    const { addClip, updateTrack, removeTrack } = useTimelineStore();
+    const { addClip, updateTrack, removeTrack, timeline } = useTimelineStore();
     const { selectedMediaId, mediaItems } = useMediaStore();
     const [isDraggingOver, setIsDraggingOver] = React.useState(false);
     const [showMenu, setShowMenu] = React.useState(false);
@@ -59,9 +59,15 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({ track }) => {
                 return;
             }
 
-            const rect = e.currentTarget.getBoundingClientRect();
-            const dropX = e.clientX - rect.left;
-            const startTime = Math.max(0, dropX / 50); // 50 pixels per second
+            // If track is empty, always start at 0
+            let startTime = 0;
+            if (track.clips.length > 0) {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const dropX = e.clientX - rect.left;
+                // Use proper pixel-to-time conversion with zoom
+                const pixelsPerSecond = 50;
+                startTime = Math.max(0, dropX / (pixelsPerSecond * timeline.zoom));
+            }
 
             const newClip = {
                 id: generateId(),
@@ -88,10 +94,6 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({ track }) => {
     const handleTrackClick = (e: React.MouseEvent<HTMLDivElement>) => {
         if (track.locked || !selectedMediaId) return;
 
-        const rect = e.currentTarget.getBoundingClientRect();
-        const clickX = e.clientX - rect.left;
-        const startTime = clickX / 50; // 50 pixels per second
-
         const mediaItem = mediaItems.find(m => m.id === selectedMediaId);
         if (!mediaItem) return;
 
@@ -103,12 +105,22 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({ track }) => {
             return;
         }
 
+        // If track is empty, always start at 0
+        let startTime = 0;
+        if (track.clips.length > 0) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            // Use proper pixel-to-time conversion with zoom
+            const pixelsPerSecond = 50;
+            startTime = Math.max(0, clickX / (pixelsPerSecond * timeline.zoom));
+        }
+
         const newClip = {
             id: generateId(),
             mediaId: selectedMediaId,
             trackId: track.id,
             trackType: track.type,
-            startTime: Math.max(0, startTime),
+            startTime,
             duration: mediaItem.duration,
             trimStart: 0,
             trimEnd: mediaItem.duration,

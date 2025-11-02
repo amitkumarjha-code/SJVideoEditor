@@ -19,6 +19,59 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
     const [localSettings, setLocalSettings] = useState<ExportSettings>(exportSettings);
     const [isExporting, setIsExporting] = useState(false);
     const [exportError, setExportError] = useState<string | null>(null);
+    const [estimatedSize, setEstimatedSize] = useState<number>(0);
+    const [exportFolder, setExportFolder] = useState<string>('');
+
+    // Calculate estimated file size based on settings
+    React.useEffect(() => {
+        if (!isOpen) return;
+
+        const calculateSize = () => {
+            const duration = timeline.duration;
+            let bitrate = 5000; // Default bitrate in kbps
+
+            // Adjust bitrate based on quality
+            switch (localSettings.quality) {
+                case 'low':
+                    bitrate = 2000;
+                    break;
+                case 'medium':
+                    bitrate = 5000;
+                    break;
+                case 'high':
+                    bitrate = 8000;
+                    break;
+                case 'original':
+                    bitrate = 12000;
+                    break;
+            }
+
+            // Adjust based on resolution
+            switch (localSettings.resolution) {
+                case '480p':
+                    bitrate *= 0.5;
+                    break;
+                case '720p':
+                    bitrate *= 0.75;
+                    break;
+                case '1080p':
+                    bitrate *= 1.0;
+                    break;
+                case '4K':
+                    bitrate *= 2.5;
+                    break;
+                case 'original':
+                    bitrate *= 1.2;
+                    break;
+            }
+
+            // Calculate size in MB
+            const sizeInMB = (duration * bitrate) / 8 / 1024;
+            setEstimatedSize(Math.round(sizeInMB * 10) / 10);
+        };
+
+        calculateSize();
+    }, [localSettings.quality, localSettings.resolution, localSettings.fps, localSettings.format, timeline.duration, isOpen]);
 
     if (!isOpen) return null;
 
@@ -29,6 +82,12 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
         setExportProgress({ progress: 0, currentTime: 0, status: 'processing' });
 
         try {
+            // Check if timeline has any clips
+            const totalClips = timeline.tracks.reduce((sum, track) => sum + track.clips.length, 0);
+            if (totalClips === 0) {
+                throw new Error('No clips in timeline to export');
+            }
+
             // Create a map of media IDs to blobs
             const mediaBlobs = new Map<string, Blob>();
             mediaItems.forEach(item => {
@@ -37,8 +96,15 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                 }
             });
 
-            // Export the video
-            const outputBlob = await ffmpegService.exportVideo(
+            // Show initial progress
+            setExportProgress({
+                progress: 5,
+                currentTime: 0,
+                status: 'processing'
+            });
+
+            // Export the video with timeout protection
+            const exportPromise = ffmpegService.exportVideo(
                 timeline,
                 mediaBlobs,
                 localSettings,
@@ -51,15 +117,55 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                 }
             );
 
-            // Download the exported video
-            const url = URL.createObjectURL(outputBlob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `video_export_${Date.now()}.${localSettings.format}`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            // Add timeout (5 minutes max)
+            const timeoutPromise = new Promise<never>((_, reject) => {
+                setTimeout(() => reject(new Error('Export timeout - process took too long')), 300000);
+            });
+
+            const outputBlob = await Promise.race([exportPromise, timeoutPromise]);
+
+            // Choose download location if File System Access API is available
+            let fileHandle;
+            if ('showSaveFilePicker' in window) {
+                try {
+                    fileHandle = await (window as any).showSaveFilePicker({
+                        suggestedName: `video_export_${Date.now()}.${localSettings.format}`,
+                        types: [{
+                            description: 'Video Files',
+                            accept: {
+                                'video/*': [`.${localSettings.format}`]
+                            }
+                        }]
+                    });
+                    const writable = await fileHandle.createWritable();
+                    await writable.write(outputBlob);
+                    await writable.close();
+                } catch (err) {
+                    // User cancelled or API not available, fall back to download
+                    if ((err as Error).name !== 'AbortError') {
+                        throw err;
+                    }
+                    // Fallback to regular download
+                    const url = URL.createObjectURL(outputBlob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `video_export_${Date.now()}.${localSettings.format}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }
+            } else {
+                // Fallback: Regular download
+                const url = URL.createObjectURL(outputBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `video_export_${Date.now()}.${localSettings.format}`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
 
             setExportProgress({ progress: 100, currentTime: timeline.duration, status: 'completed' });
             showSuccess('Video exported successfully!');
@@ -84,6 +190,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
     };
 
     const resolutionOptions = [
+        { value: 'original', label: 'Original (No Change)' },
         { value: '480p', label: '480p (854×480)' },
         { value: '720p', label: '720p (1280×720)' },
         { value: '1080p', label: '1080p (1920×1080)' },
@@ -96,9 +203,10 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
         { value: 'webm', label: 'WebM (VP9)' },
     ];
     const qualityOptions = [
-        { value: 'low', label: 'Low (Faster)' },
-        { value: 'medium', label: 'Medium' },
-        { value: 'high', label: 'High (Best Quality)' },
+        { value: 'original', label: 'Original (No Re-encode)' },
+        { value: 'low', label: 'Low (Faster, Smaller File)' },
+        { value: 'medium', label: 'Medium (Balanced)' },
+        { value: 'high', label: 'High (Best Quality, Larger File)' },
     ];
 
     return (
@@ -223,13 +331,20 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
                     {/* Estimated Size */}
                     <div className="bg-primary-900 bg-opacity-20 border border-primary-700 rounded-lg p-4">
-                        <div className="flex items-center gap-2 text-primary-400">
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <span className="text-sm font-medium">
-                                Estimated size: ~{Math.round(timeline.duration * 2)} MB
-                            </span>
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-primary-400">
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span className="text-sm font-medium">
+                                    Estimated size: ~{estimatedSize} MB
+                                </span>
+                            </div>
+                            {exportFolder && (
+                                <span className="text-xs text-gray-400 truncate max-w-xs" title={exportFolder}>
+                                    {exportFolder}
+                                </span>
+                            )}
                         </div>
                     </div>
 

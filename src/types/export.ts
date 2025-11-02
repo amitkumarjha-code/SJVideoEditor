@@ -1,6 +1,6 @@
-export type ExportResolution = '480p' | '720p' | '1080p' | '4K';
+export type ExportResolution = '480p' | '720p' | '1080p' | '4K' | 'original';
 export type ExportFormat = 'mp4' | 'webm' | 'mov';
-export type ExportQuality = 'low' | 'medium' | 'high';
+export type ExportQuality = 'low' | 'medium' | 'high' | 'original';
 export type ExportCodec = 'h264' | 'h265' | 'vp9';
 
 export interface ExportSettings {

@@ -118,13 +118,13 @@ export const VideoPlayer: React.FC = () => {
             </div>
 
             {/* Video Canvas */}
-            <div className="flex-1 flex items-center justify-center bg-black relative">
+            <div className="flex-1 flex items-center justify-center bg-black relative overflow-hidden">
                 {currentClipUrl ? (
                     <>
                         <video
                             ref={videoRef}
                             src={currentClipUrl}
-                            className="max-w-full max-h-full"
+                            className="max-w-full max-h-full relative z-10"
                             style={{ filter: effectsToCSSFilter(currentEffects) }}
                             onTimeUpdate={handleTimeUpdate}
                         />
@@ -139,10 +139,12 @@ export const VideoPlayer: React.FC = () => {
                         )}
                         {/* Volume Meter - positioned in the top-right corner */}
                         {!isMuted && videoRef.current && (
-                            <div className="absolute top-4 right-4 z-10">
+                            <div className="absolute top-4 right-4 z-20">
                                 <VolumeMeter audioElement={videoRef.current} />
                             </div>
                         )}
+                        {/* Canvas overlay for effects - positioned behind video */}
+                        <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-0" />
                     </>
                 ) : (
                     <div className="text-gray-500 text-center">
@@ -153,7 +155,6 @@ export const VideoPlayer: React.FC = () => {
                         <p className="text-sm mt-2">Add clips to the timeline to preview</p>
                     </div>
                 )}
-                <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none" />
             </div>
 
             {/* Playback Controls */}

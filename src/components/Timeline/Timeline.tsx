@@ -151,10 +151,18 @@ export const Timeline: React.FC = () => {
             </div>
 
             {/* Tracks */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden relative">
                 {timeline.tracks.map(track => (
                     <TimelineTrack key={track.id} track={track} />
                 ))}
+
+                {/* Playhead cursor extending through tracks */}
+                <div
+                    className="absolute top-0 bottom-0 w-0.5 bg-red-500 pointer-events-none z-30"
+                    style={{ left: `${160 + playheadPosition}px` }}
+                >
+                    <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-red-500 rounded-full"></div>
+                </div>
             </div>
 
             {/* Add Track Button */}
