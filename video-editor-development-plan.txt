@@ -1,0 +1,748 @@
+================================================================================
+VIDEO EDITING WEBSITE - DEVELOPMENT PLAN
+================================================================================
+
+PROJECT OVERVIEW
+================================================================================
+A browser-based video editing platform with timeline-based editing, media 
+management, text overlays, audio control, effects, and AI-powered features.
+
+
+TECHNOLOGY STACK
+================================================================================
+
+Frontend:
+---------
+- Framework: React 18+ with TypeScript
+- UI Library: Tailwind CSS + shadcn/ui components
+- Video Processing: 
+  * FFmpeg.wasm (browser-based video manipulation)
+  * Fabric.js (canvas-based text/overlay rendering)
+- Timeline: Custom timeline component or Remotion
+- Drag & Drop: react-beautiful-dnd or @dnd-kit
+- State Management: Zustand or Redux Toolkit
+- File Upload: react-dropzone
+
+Backend (Optional - for heavy processing):
+------------------------------------------
+- Runtime: Node.js with Express
+- Video Processing: FFmpeg (native)
+- Storage: AWS S3 / Cloudflare R2
+- AI Services: 
+  * OpenAI Whisper API (auto-captioning)
+  * Remove.bg API or self-hosted ML models (background removal)
+  
+Alternative: Fully Client-Side
+-------------------------------
+- All processing in browser using FFmpeg.wasm
+- IndexedDB for local storage
+- No backend required
+
+
+ARCHITECTURE
+================================================================================
+
+┌─────────────────────────────────────────────────┐
+│           Video Editor Application              │
+├─────────────────────────────────────────────────┤
+│  [Upload]  [Media Library]  [Timeline]  [Export]│
+│                                                  │
+│  ┌──────────────┐  ┌────────────────────────┐  │
+│  │ Media Panel  │  │   Timeline Editor      │  │
+│  │ - Thumbnails │  │   ┌──┐┌──┐┌──┐        │  │
+│  │ - Preview    │  │   │V1││V2││V3│  Video │  │
+│  │ - Organize   │  │   └──┘└──┘└──┘        │  │
+│  └──────────────┘  │   ┌──┐┌──┐     Audio  │  │
+│                    │   │A1││A2│           │  │
+│  ┌──────────────┐  │   └──┘└──┘           │  │
+│  │ Tools Panel  │  │   [T1][T2]    Text   │  │
+│  │ - Trim       │  │                       │  │
+│  │ - Audio      │  └────────────────────────┘  │
+│  │ - Text       │                               │
+│  │ - Effects    │  ┌────────────────────────┐  │
+│  │ - AI Tools   │  │   Preview Canvas       │  │
+│  └──────────────┘  │   [Video Player]       │  │
+│                    └────────────────────────┘  │
+└─────────────────────────────────────────────────┘
+
+
+DEVELOPMENT PHASES
+================================================================================
+
+PHASE 1: Core Infrastructure (Weeks 1-2)
+================================================================================
+
+1.1 Project Setup
+-----------------
+# Create React + TypeScript project
+npx create-react-app video-editor --template typescript
+# Or use Vite for faster builds
+npm create vite@latest video-editor -- --template react-ts
+
+# Install core dependencies
+npm install @ffmpeg/ffmpeg @ffmpeg/util
+npm install fabric
+npm install zustand
+npm install tailwindcss @headlessui/react
+npm install react-dropzone
+npm install @dnd-kit/core @dnd-kit/sortable
+
+1.2 File Structure
+------------------
+src/
+├── components/
+│   ├── MediaLibrary/
+│   │   ├── MediaGrid.tsx
+│   │   ├── MediaItem.tsx
+│   │   └── UploadZone.tsx
+│   ├── Timeline/
+│   │   ├── Timeline.tsx
+│   │   ├── TimelineTrack.tsx
+│   │   ├── TimelineClip.tsx
+│   │   └── Playhead.tsx
+│   ├── Preview/
+│   │   ├── VideoPlayer.tsx
+│   │   └── Canvas.tsx
+│   ├── Panels/
+│   │   ├── ToolsPanel.tsx
+│   │   ├── PropertiesPanel.tsx
+│   │   └── EffectsPanel.tsx
+│   └── Controls/
+│       ├── PlaybackControls.tsx
+│       └── ExportDialog.tsx
+├── stores/
+│   ├── mediaStore.ts
+│   ├── timelineStore.ts
+│   └── editorStore.ts
+├── services/
+│   ├── ffmpegService.ts
+│   ├── videoProcessor.ts
+│   └── aiService.ts
+├── utils/
+│   ├── videoUtils.ts
+│   ├── timelineUtils.ts
+│   └── exportUtils.ts
+└── types/
+    ├── media.ts
+    ├── timeline.ts
+    └── effects.ts
+
+1.3 State Management Setup
+---------------------------
+// stores/mediaStore.ts
+interface MediaItem {
+  id: string;
+  name: string;
+  type: 'video' | 'audio' | 'image';
+  url: string;
+  blob: Blob;
+  duration: number;
+  thumbnail: string;
+  metadata: {
+    width: number;
+    height: number;
+    fps: number;
+    hasAudio: boolean;
+  };
+}
+
+interface TimelineClip {
+  id: string;
+  mediaId: string;
+  trackId: string;
+  startTime: number;
+  duration: number;
+  trimStart: number;
+  trimEnd: number;
+  audioEnabled: boolean;
+  effects: Effect[];
+  textOverlays: TextOverlay[];
+}
+
+
+PHASE 2: Media Upload & Library (Week 3)
+================================================================================
+
+2.1 Upload Component
+--------------------
+// components/MediaLibrary/UploadZone.tsx
+Features:
+- Multiple file upload (drag & drop or browse)
+- File validation (format, size)
+- Progress indicators
+- Thumbnail generation
+- Metadata extraction
+
+2.2 Media Library
+-----------------
+// components/MediaLibrary/MediaGrid.tsx
+Features:
+- Grid/list view of uploaded media
+- Thumbnail previews
+- Metadata display (duration, resolution)
+- Search/filter functionality
+- Delete/rename options
+
+2.3 FFmpeg Integration
+----------------------
+// services/ffmpegService.ts
+import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { toBlobURL } from '@ffmpeg/util';
+
+class FFmpegService {
+  private ffmpeg: FFmpeg;
+  
+  async initialize() {
+    // Load FFmpeg.wasm
+    const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.4/dist/umd';
+    this.ffmpeg = new FFmpeg();
+    await this.ffmpeg.load({
+      coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+      wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+    });
+  }
+  
+  async extractThumbnail(videoFile: File): Promise<string> {
+    // Generate thumbnail at 1 second mark
+  }
+  
+  async getVideoMetadata(videoFile: File): Promise<Metadata> {
+    // Extract duration, resolution, fps, audio info
+  }
+}
+
+
+PHASE 3: Timeline Editor (Weeks 4-5)
+================================================================================
+
+3.1 Timeline Component
+----------------------
+// components/Timeline/Timeline.tsx
+Features:
+- Multi-track support (video, audio, text)
+- Zoom in/out (time scale)
+- Playhead with time indicator
+- Clip thumbnails on timeline
+- Grid snapping
+- Ruler with time markers
+
+3.2 Drag & Drop Functionality
+-----------------------------
+// components/Timeline/TimelineClip.tsx
+Features:
+- Drag clips from media library to timeline
+- Rearrange clips on timeline
+- Drag to trim clip edges
+- Snap to grid/other clips
+- Multi-select clips
+
+3.3 Clip Management
+-------------------
+Features:
+- Add clips to timeline
+- Remove clips
+- Split clips
+- Duplicate clips
+- Adjust clip order (z-index for overlays)
+
+
+PHASE 4: Trimming & Audio Control (Week 6)
+================================================================================
+
+4.1 Clip Trimming
+-----------------
+// components/Timeline/TimelineClip.tsx
+Features:
+- Visual trim handles on clip edges
+- Precise frame-by-frame trimming
+- Trim preview
+- Keyboard shortcuts (I/O for in/out points)
+
+4.2 Audio Management
+--------------------
+Audio controls per clip:
+- Mute/unmute toggle
+- Volume slider
+- Audio waveform visualization
+- Fade in/out
+- Audio ducking
+
+Global audio:
+- Master volume
+- Mute all
+- Audio normalization
+
+
+PHASE 5: Text Overlays (Week 7)
+================================================================================
+
+5.1 Text Layer System
+---------------------
+interface TextOverlay {
+  id: string;
+  text: string;
+  startTime: number;
+  duration: number;
+  position: { x: number; y: number };
+  style: {
+    fontFamily: string;
+    fontSize: number;
+    fontWeight: string;
+    color: string;
+    backgroundColor?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    shadow?: string;
+    opacity: number;
+    rotation: number;
+  };
+  animation?: {
+    type: 'fade' | 'slide' | 'bounce' | 'typewriter';
+    duration: number;
+  };
+}
+
+5.2 Text Editor UI
+------------------
+// components/Panels/TextEditor.tsx
+Features:
+- Add text at playhead position
+- Rich text formatting:
+  * Font family (10+ options)
+  * Font size
+  * Bold, italic, underline
+  * Color picker
+  * Background color
+  * Stroke/outline
+  * Shadow effects
+- Alignment (left, center, right)
+- Position on canvas (drag/drop)
+- Animation presets
+- Duration control
+
+5.3 Canvas Rendering
+--------------------
+// Use Fabric.js for text rendering
+import { fabric } from 'fabric';
+
+class CanvasService {
+  private canvas: fabric.Canvas;
+  
+  addText(textOverlay: TextOverlay) {
+    const text = new fabric.Text(textOverlay.text, {
+      left: textOverlay.position.x,
+      top: textOverlay.position.y,
+      fontFamily: textOverlay.style.fontFamily,
+      fontSize: textOverlay.style.fontSize,
+      fill: textOverlay.style.color,
+      // ... other properties
+    });
+    this.canvas.add(text);
+  }
+}
+
+
+PHASE 6: Effects & Transitions (Week 8)
+================================================================================
+
+6.1 Video Effects
+-----------------
+interface Effect {
+  id: string;
+  type: 'filter' | 'transition';
+  name: string;
+  parameters: Record<string, any>;
+}
+
+Filters (using FFmpeg):
+- brightness
+- contrast
+- saturation
+- blur
+- sharpen
+- grayscale
+- sepia
+- vignette
+- chromakey (Green screen)
+
+Implementation:
+async applyFilter(clip: Clip, filter: string, params: any) {
+  // Use FFmpeg filtergraph
+  await ffmpeg.exec([
+    '-i', 'input.mp4',
+    '-vf', `${filter}=${params}`,
+    'output.mp4'
+  ]);
+}
+
+6.2 Transitions
+---------------
+Available transitions:
+- fade
+- crossfade
+- wipe
+- dissolve
+- slide
+- zoom
+
+Implementation:
+async addTransition(clip1: Clip, clip2: Clip, type: string, duration: number) {
+  // Use FFmpeg xfade filter
+  await ffmpeg.exec([
+    '-i', 'clip1.mp4',
+    '-i', 'clip2.mp4',
+    '-filter_complex',
+    `[0][1]xfade=transition=${type}:duration=${duration}:offset=${clip1.duration}`,
+    'output.mp4'
+  ]);
+}
+
+
+PHASE 7: Advanced Features (Weeks 9-10)
+================================================================================
+
+7.1 Picture-in-Picture (PIP)
+----------------------------
+interface PIPOverlay {
+  id: string;
+  mediaId: string;
+  startTime: number;
+  duration: number;
+  position: { x: number; y: number };
+  size: { width: number; height: number };
+  border?: BorderStyle;
+  shadow?: boolean;
+}
+
+Implementation using FFmpeg overlay filter:
+async createPIP(mainVideo: Clip, pipVideo: Clip, config: PIPOverlay) {
+  await ffmpeg.exec([
+    '-i', 'main.mp4',
+    '-i', 'pip.mp4',
+    '-filter_complex',
+    `[1]scale=${config.size.width}:${config.size.height}[pip];
+     [0][pip]overlay=${config.position.x}:${config.position.y}`,
+    'output.mp4'
+  ]);
+}
+
+7.2 GIF Support
+---------------
+Features:
+- Import animated GIFs
+- Convert GIF to video format
+- Loop GIF for duration
+- Position as overlay
+
+async convertGIFToVideo(gifFile: File) {
+  await ffmpeg.exec([
+    '-i', 'input.gif',
+    '-movflags', 'faststart',
+    '-pix_fmt', 'yuv420p',
+    '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+    'output.mp4'
+  ]);
+}
+
+7.3 Background Music & Sound Effects
+------------------------------------
+interface AudioTrack {
+  id: string;
+  type: 'music' | 'sfx' | 'voiceover';
+  url: string;
+  startTime: number;
+  duration: number;
+  volume: number;
+  fadeIn?: number;
+  fadeOut?: number;
+}
+
+Audio mixing:
+async mixAudioTracks(tracks: AudioTrack[], duration: number) {
+  // Use FFmpeg amix filter
+  const filterComplex = tracks.map((track, i) => 
+    `[${i}]volume=${track.volume}[a${i}]`
+  ).join(';') + ';' +
+  tracks.map((_, i) => `[a${i}]`).join('') +
+  `amix=inputs=${tracks.length}`;
+  
+  await ffmpeg.exec([
+    ...tracks.flatMap(t => ['-i', t.url]),
+    '-filter_complex', filterComplex,
+    'output.mp3'
+  ]);
+}
+
+Audio normalization:
+async normalizeAudio(audioFile: File) {
+  await ffmpeg.exec([
+    '-i', 'input.mp3',
+    '-af', 'loudnorm',
+    'output.mp3'
+  ]);
+}
+
+
+PHASE 8: AI Integration (Weeks 11-12)
+================================================================================
+
+8.1 Auto-Captioning
+-------------------
+// services/aiService.ts
+class AIService {
+  async generateCaptions(videoFile: File): Promise<Caption[]> {
+    // Extract audio
+    const audioBlob = await extractAudio(videoFile);
+    
+    // Use OpenAI Whisper API
+    const formData = new FormData();
+    formData.append('file', audioBlob);
+    formData.append('model', 'whisper-1');
+    
+    const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+      },
+      body: formData,
+    });
+    
+    const { text, segments } = await response.json();
+    
+    // Convert to caption format
+    return segments.map(segment => ({
+      id: generateId(),
+      text: segment.text,
+      startTime: segment.start,
+      endTime: segment.end,
+    }));
+  }
+  
+  async addCaptionsToVideo(videoFile: File, captions: Caption[]) {
+    // Generate SRT file
+    const srtContent = generateSRT(captions);
+    
+    // Burn subtitles using FFmpeg
+    await ffmpeg.exec([
+      '-i', 'input.mp4',
+      '-vf', `subtitles=captions.srt`,
+      'output.mp4'
+    ]);
+  }
+}
+
+8.2 Background Removal
+----------------------
+async removeBackground(videoFile: File): Promise<Blob> {
+  // Option 1: Use remove.bg API
+  const formData = new FormData();
+  formData.append('video_file', videoFile);
+  
+  const response = await fetch('https://api.remove.bg/v1.0/removebg', {
+    method: 'POST',
+    headers: {
+      'X-Api-Key': REMOVE_BG_API_KEY,
+    },
+    body: formData,
+  });
+  
+  // Option 2: Use TensorFlow.js BodyPix model
+  // Process frame-by-frame in browser
+  const model = await bodyPix.load();
+  // Extract frames, apply segmentation, composite
+}
+
+8.3 Magic Clips (AI Highlights)
+-------------------------------
+async generateMagicClips(videoFile: File): Promise<Clip[]> {
+  // Analyze video for:
+  // - Scene changes
+  // - Audio peaks
+  // - Motion intensity
+  // - Face detection
+  
+  const scenes = await detectScenes(videoFile);
+  const audioPeaks = await analyzeAudio(videoFile);
+  
+  // Score each segment
+  const segments = scenes.map(scene => ({
+    ...scene,
+    score: calculateScore(scene, audioPeaks),
+  }));
+  
+  // Return top segments
+  return segments
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+    .map(segment => createClip(segment));
+}
+
+
+PHASE 9: Export & Rendering (Week 13)
+================================================================================
+
+9.1 Export Pipeline
+-------------------
+interface ExportSettings {
+  resolution: '480p' | '720p' | '1080p' | '4K';
+  fps: 24 | 30 | 60;
+  format: 'mp4' | 'webm' | 'mov';
+  quality: 'low' | 'medium' | 'high';
+  codec: 'h264' | 'h265' | 'vp9';
+}
+
+async exportVideo(timeline: Timeline, settings: ExportSettings) {
+  // 1. Concatenate all clips
+  // 2. Apply effects and transitions
+  // 3. Overlay text and PIP elements
+  // 4. Mix audio tracks
+  // 5. Encode final video
+  
+  const ffmpegArgs = buildFFmpegCommand(timeline, settings);
+  await ffmpeg.exec(ffmpegArgs);
+  
+  // Download result
+  const data = await ffmpeg.readFile('output.mp4');
+  const blob = new Blob([data.buffer], { type: 'video/mp4' });
+  downloadBlob(blob, 'edited-video.mp4');
+}
+
+9.2 Progress Tracking
+---------------------
+ffmpeg.on('progress', ({ progress, time }) => {
+  updateProgressBar(progress * 100);
+  updateTimeRemaining(time);
+});
+
+
+PHASE 10: Polish & Optimization (Week 14)
+================================================================================
+
+10.1 Performance Optimization
+-----------------------------
+- Lazy load FFmpeg only when needed
+- Web Workers for heavy processing
+- Virtual scrolling for large media libraries
+- Debounce timeline updates
+- Cache thumbnails in IndexedDB
+
+10.2 User Experience
+--------------------
+Keyboard shortcuts:
+- Space: Play/Pause
+- Cmd+Z: Undo
+- Cmd+C/V: Copy/Paste clips
+- Delete: Remove clip
+- I/O: Set in/out points
+- S: Split clip at playhead
+
+Auto-save:
+- Save project to localStorage/IndexedDB
+- Export/import project files
+
+10.3 Responsive Design
+----------------------
+- Mobile-friendly UI
+- Touch gestures for timeline
+- Adaptive layout for different screen sizes
+
+
+TESTING STRATEGY
+================================================================================
+
+Unit Tests
+----------
+// Test video processing functions
+describe('VideoProcessor', () => {
+  it('should trim video correctly', async () => {
+    const result = await trimVideo(testVideo, 5, 10);
+    expect(result.duration).toBe(5);
+  });
+});
+
+Integration Tests
+-----------------
+- Test complete editing workflows
+- Test export with various settings
+- Test file upload and processing
+
+E2E Tests (Playwright/Cypress)
+------------------------------
+test('user can edit video', async ({ page }) => {
+  await page.goto('/');
+  await page.setInputFiles('[data-testid="upload"]', 'test-video.mp4');
+  await page.click('[data-testid="add-to-timeline"]');
+  await page.click('[data-testid="export"]');
+  // Verify download
+});
+
+
+DEPLOYMENT
+================================================================================
+
+Build Configuration
+-------------------
+# Build for production
+npm run build
+
+# Deploy to Vercel/Netlify
+vercel deploy
+
+# Or AWS S3 + CloudFront
+aws s3 sync dist/ s3://video-editor-bucket
+
+CDN for FFmpeg.wasm
+-------------------
+- Host FFmpeg core files on CDN
+- Use SharedArrayBuffer (requires COOP/COEP headers)
+
+
+FUTURE ENHANCEMENTS
+================================================================================
+- Real-time collaboration (WebRTC)
+- Cloud storage integration
+- Templates library
+- Stock media integration
+- Advanced color grading
+- 360° video support
+- VR/AR effects
+- Mobile apps (React Native)
+
+
+PROJECT TIMELINE
+================================================================================
+Total Development: 14 weeks
+MVP (Phases 1-5): 7 weeks
+Full Features: 14 weeks
+Team: 2-3 developers
+
+
+BUDGET CONSIDERATIONS
+================================================================================
+APIs: OpenAI Whisper, Remove.bg (usage-based)
+Hosting: Vercel/Netlify (free tier available)
+Storage: S3/R2 (if cloud storage needed)
+Development: 3 developers × 14 weeks
+
+
+CORE REQUIREMENTS CHECKLIST
+================================================================================
+✓ Multiple video clip upload
+✓ Media library section with uploaded clips
+✓ Add unlimited clips to timeline
+✓ Rearrange clips in any order
+✓ Trim/select sections of each clip
+✓ Remove audio from clips (individually or all)
+✓ Add text overlays at any timeline position
+✓ Multiple text format/style options
+✓ Effects and transitions
+✓ Background music and sound effects with normalization
+✓ Picture-in-Picture (PIP)
+✓ GIF support
+✓ AI auto-captioning
+✓ AI background removal
+✓ AI magic clips generation
+
+================================================================================
+END OF DEVELOPMENT PLAN
+================================================================================
