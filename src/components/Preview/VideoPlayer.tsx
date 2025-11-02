@@ -4,6 +4,7 @@ import { useMediaStore } from '../../stores/mediaStore';
 import { FilterEffect } from '../../types/timeline';
 import { effectsToCSSFilter } from '../../utils/effectUtils';
 import { VolumeMeter } from '../Audio/VolumeMeter';
+import { CaptionOverlay } from './CaptionOverlay';
 
 export const VideoPlayer: React.FC = () => {
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -127,6 +128,15 @@ export const VideoPlayer: React.FC = () => {
                             style={{ filter: effectsToCSSFilter(currentEffects) }}
                             onTimeUpdate={handleTimeUpdate}
                         />
+                        {/* Caption Overlay */}
+                        {videoRef.current && (
+                            <CaptionOverlay
+                                currentTime={timeline.currentTime}
+                                captionTracks={timeline.captions}
+                                videoWidth={videoRef.current.videoWidth}
+                                videoHeight={videoRef.current.videoHeight}
+                            />
+                        )}
                         {/* Volume Meter - positioned in the top-right corner */}
                         {!isMuted && videoRef.current && (
                             <div className="absolute top-4 right-4 z-10">

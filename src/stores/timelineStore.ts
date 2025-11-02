@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Timeline, TimelineTrack, TimelineClip, FilterEffect } from '../types/timeline';
 import { TimelineMarker } from '../types/marker';
+import { CaptionTrack } from '../types/caption';
 import { useProjectStore } from './projectStore';
 
 interface TimelineStore {
@@ -33,6 +34,12 @@ interface TimelineStore {
     removeMarker: (markerId: string) => void;
     updateMarker: (markerId: string, updates: Partial<TimelineMarker>) => void;
 
+    // Caption actions
+    addCaptionTrack: (captionTrack: CaptionTrack) => void;
+    removeCaptionTrack: (trackId: string) => void;
+    updateCaptionTrack: (trackId: string, updates: Partial<CaptionTrack>) => void;
+    toggleCaptionTrack: (trackId: string) => void;
+
     // Effect actions
     addEffect: (clipId: string, effect: FilterEffect) => void;
     removeEffect: (clipId: string, effectId: string) => void;
@@ -50,7 +57,8 @@ const initialTimeline: Timeline = {
     duration: 0,
     currentTime: 0,
     zoom: 1,
-    markers: []
+    markers: [],
+    captions: []
 };
 
 export const useTimelineStore = create<TimelineStore>((set) => ({
@@ -371,6 +379,55 @@ export const useTimelineStore = create<TimelineStore>((set) => ({
                     ...state.timeline,
                     markers: state.timeline.markers.map(m =>
                         m.id === markerId ? { ...m, ...updates } : m
+                    )
+                }
+            };
+        }),
+
+    // Caption actions
+    addCaptionTrack: (captionTrack) =>
+        set((state) => {
+            useProjectStore.getState().setDirty(true);
+            return {
+                timeline: {
+                    ...state.timeline,
+                    captions: [...state.timeline.captions, captionTrack]
+                }
+            };
+        }),
+
+    removeCaptionTrack: (trackId) =>
+        set((state) => {
+            useProjectStore.getState().setDirty(true);
+            return {
+                timeline: {
+                    ...state.timeline,
+                    captions: state.timeline.captions.filter(c => c.id !== trackId)
+                }
+            };
+        }),
+
+    updateCaptionTrack: (trackId, updates) =>
+        set((state) => {
+            useProjectStore.getState().setDirty(true);
+            return {
+                timeline: {
+                    ...state.timeline,
+                    captions: state.timeline.captions.map(c =>
+                        c.id === trackId ? { ...c, ...updates } : c
+                    )
+                }
+            };
+        }),
+
+    toggleCaptionTrack: (trackId) =>
+        set((state) => {
+            useProjectStore.getState().setDirty(true);
+            return {
+                timeline: {
+                    ...state.timeline,
+                    captions: state.timeline.captions.map(c =>
+                        c.id === trackId ? { ...c, enabled: !c.enabled } : c
                     )
                 }
             };

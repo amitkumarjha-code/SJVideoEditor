@@ -38,7 +38,8 @@ const initialTimeline: Timeline = {
     duration: 0,
     currentTime: 0,
     zoom: 1,
-    markers: []
+    markers: [],
+    captions: []
 };
 
 const initialHistory: HistoryState = {

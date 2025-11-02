@@ -8,10 +8,14 @@ import { TextEditor } from './components/Controls/TextEditor';
 import { EffectsPanel } from './components/Controls/EffectsPanel';
 import { TransitionsPanel } from './components/Controls/TransitionsPanel';
 import { PIPPanel } from './components/Controls/PIPPanel';
+import { GIFPanel } from './components/Controls/GIFPanel';
 import { KeyboardShortcutsHelp } from './components/Help/KeyboardShortcutsHelp';
 import { HistoryPanel } from './components/History/HistoryPanel';
 import { MarkerPanel } from './components/Timeline/MarkerPanel';
 import { MusicPanel } from './components/Audio/MusicPanel';
+import { CaptionPanel } from './components/Controls/CaptionPanel';
+import { BackgroundRemovalPanel } from './components/Controls/BackgroundRemovalPanel';
+import { MagicClipsPanel } from './components/MagicClipsPanel';
 import { ProjectMenu } from './components/Project/ProjectMenu';
 import { ProjectsListDialog } from './components/Project/ProjectsListDialog';
 import { NotificationProvider, useNotification } from './contexts/NotificationContext';
@@ -36,11 +40,15 @@ function AppContent() {
     const [showEffectsPanel, setShowEffectsPanel] = useState(false);
     const [showTransitionsPanel, setShowTransitionsPanel] = useState(false);
     const [showPIPPanel, setShowPIPPanel] = useState(false);
+    const [showGIFPanel, setShowGIFPanel] = useState(false);
     const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
     const [showProjectsList, setShowProjectsList] = useState(false);
     const [showHistoryPanel, setShowHistoryPanel] = useState(false);
     const [showMarkerPanel, setShowMarkerPanel] = useState(false);
     const [showMusicPanel, setShowMusicPanel] = useState(false);
+    const [showCaptionPanel, setShowCaptionPanel] = useState(false);
+    const [showBackgroundRemoval, setShowBackgroundRemoval] = useState(false);
+    const [showMagicClips, setShowMagicClips] = useState(false);
 
     // Enable keyboard shortcuts
     useKeyboardShortcuts();
@@ -264,6 +272,17 @@ function AppContent() {
                             PIP
                         </button>
                     </Tooltip>
+                    <Tooltip content="GIF settings and loop control" position="bottom">
+                        <button
+                            onClick={() => setShowGIFPanel(true)}
+                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+                            </svg>
+                            GIF
+                        </button>
+                    </Tooltip>
                     <Tooltip content="Add background music with audio ducking" position="bottom">
                         <button
                             onClick={() => setShowMusicPanel(true)}
@@ -273,6 +292,39 @@ function AppContent() {
                                 <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.37 4.37 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z" />
                             </svg>
                             Music
+                        </button>
+                    </Tooltip>
+                    <Tooltip content="AI-powered highlight detection" position="bottom">
+                        <button
+                            onClick={() => setShowMagicClips(true)}
+                            className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                            </svg>
+                            Magic Clips
+                        </button>
+                    </Tooltip>
+                    <Tooltip content="Generate AI captions with Whisper" position="bottom">
+                        <button
+                            onClick={() => setShowCaptionPanel(true)}
+                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+                            </svg>
+                            Captions
+                        </button>
+                    </Tooltip>
+                    <Tooltip content="Remove or replace backgrounds (green screen)" position="bottom">
+                        <button
+                            onClick={() => setShowBackgroundRemoval(true)}
+                            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                            </svg>
+                            BG Removal
                         </button>
                     </Tooltip>
 
@@ -386,6 +438,36 @@ function AppContent() {
             <MusicPanel
                 isOpen={showMusicPanel}
                 onClose={() => setShowMusicPanel(false)}
+            />
+
+            {/* Caption Panel */}
+            <CaptionPanel
+                isOpen={showCaptionPanel}
+                onClose={() => setShowCaptionPanel(false)}
+            />
+
+            {/* Background Removal Panel */}
+            <BackgroundRemovalPanel
+                isOpen={showBackgroundRemoval}
+                onClose={() => setShowBackgroundRemoval(false)}
+            />
+
+            {/* GIF Panel */}
+            <GIFPanel
+                isOpen={showGIFPanel}
+                onClose={() => setShowGIFPanel(false)}
+            />
+
+            {/* Magic Clips Panel */}
+            <MagicClipsPanel
+                isOpen={showMagicClips}
+                onClose={() => setShowMagicClips(false)}
+                onAddToTimeline={(clips) => {
+                    // Add clips to timeline
+                    const { addClip } = useTimelineStore.getState();
+                    clips.forEach(clip => addClip(clip));
+                    showSuccess(`Added ${clips.length} highlight${clips.length > 1 ? 's' : ''} to timeline`);
+                }}
             />
         </div>
     );

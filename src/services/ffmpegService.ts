@@ -519,6 +519,96 @@ class FFmpegService {
         return outputBlob;
     }
 
+    /**
+     * Convert GIF to MP4 video format
+     */
+    async convertGIFToVideo(
+        gifFile: File,
+        options: {
+            loop?: number; // Number of times to loop (0 = infinite, default = 1)
+            fps?: number; // Frame rate (default = 15)
+            scale?: number; // Scale factor (default = 1)
+        } = {}
+    ): Promise<{ blob: Blob; duration: number; width: number; height: number }> {
+        if (!this.loaded) await this.initialize();
+
+        const { loop = 1, fps = 15, scale = 1 } = options;
+
+        const inputName = 'input.gif';
+        const outputName = 'output.mp4';
+
+        // Write GIF file
+        await this.ffmpeg.writeFile(inputName, await fetchFile(gifFile));
+
+        // Build FFmpeg command
+        const args: string[] = ['-i', inputName];
+
+        // Set loop count (-1 = infinite in FFmpeg, 0 = no loop, n = n loops)
+        if (loop === 0) {
+            // Infinite loop - just loop once but make it long enough
+            args.push('-stream_loop', '-1');
+            args.push('-t', '10'); // Default 10 seconds for infinite loop
+        } else if (loop > 1) {
+            args.push('-stream_loop', (loop - 1).toString());
+        }
+
+        // Video filters
+        const filters: string[] = [];
+
+        // Scale if needed
+        if (scale !== 1) {
+            filters.push(`scale=iw*${scale}:ih*${scale}`);
+        }
+
+        // Ensure dimensions are divisible by 2 (required for H.264)
+        filters.push('scale=trunc(iw/2)*2:trunc(ih/2)*2');
+
+        // Set frame rate
+        args.push('-r', fps.toString());
+
+        // Apply filters
+        if (filters.length > 0) {
+            args.push('-vf', filters.join(','));
+        }
+
+        // Output settings
+        args.push('-movflags', 'faststart'); // Enable fast start for web playback
+        args.push('-pix_fmt', 'yuv420p'); // Ensure compatibility
+        args.push('-c:v', 'libx264'); // Use H.264 codec
+        args.push('-preset', 'fast'); // Fast encoding
+        args.push('-crf', '23'); // Good quality
+        args.push(outputName);
+
+        // Execute conversion
+        await this.ffmpeg.exec(args);
+
+        // Read output
+        const data = await this.ffmpeg.readFile(outputName);
+        const blob = new Blob([new Uint8Array(data as Uint8Array)], { type: 'video/mp4' });
+
+        // Get video metadata
+        const video = document.createElement('video');
+        const url = URL.createObjectURL(blob);
+        video.src = url;
+
+        const metadata = await new Promise<{ duration: number; width: number; height: number }>((resolve) => {
+            video.onloadedmetadata = () => {
+                resolve({
+                    duration: video.duration,
+                    width: video.videoWidth,
+                    height: video.videoHeight
+                });
+                URL.revokeObjectURL(url);
+            };
+        });
+
+        // Cleanup
+        await this.ffmpeg.deleteFile(inputName);
+        await this.ffmpeg.deleteFile(outputName);
+
+        return { blob, ...metadata };
+    }
+
     isLoaded(): boolean {
         return this.loaded;
     }

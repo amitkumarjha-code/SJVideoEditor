@@ -173,8 +173,8 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({ track }) => {
                     <button
                         onClick={handleToggleMute}
                         className={`px-2 py-1 text-xs rounded ${track.muted
-                                ? 'bg-red-500/20 text-red-400'
-                                : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                            ? 'bg-red-500/20 text-red-400'
+                            : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
                             }`}
                         title={track.muted ? 'Unmute' : 'Mute'}
                     >
@@ -183,8 +183,8 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({ track }) => {
                     <button
                         onClick={handleToggleLock}
                         className={`px-2 py-1 text-xs rounded ${track.locked
-                                ? 'bg-yellow-500/20 text-yellow-400'
-                                : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                            ? 'bg-yellow-500/20 text-yellow-400'
+                            : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
                             }`}
                         title={track.locked ? 'Unlock' : 'Lock'}
                     >
@@ -195,11 +195,12 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({ track }) => {
 
             {/* Track Content */}
             <div
-                className={`flex-1 relative bg-gray-900 transition-colors ${track.locked
-                        ? 'cursor-not-allowed opacity-60'
-                        : 'cursor-pointer'
+                className={`timeline-track flex-1 relative bg-gray-900 transition-colors ${track.locked
+                    ? 'cursor-not-allowed opacity-60'
+                    : 'cursor-pointer'
                     } ${isDraggingOver ? 'bg-primary-900/30 ring-2 ring-primary-500' : ''}`}
                 style={{ height: `${track.height}px` }}
+                data-track-id={track.id}
                 onClick={handleTrackClick}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}

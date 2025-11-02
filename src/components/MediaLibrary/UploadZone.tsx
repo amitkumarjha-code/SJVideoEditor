@@ -20,61 +20,112 @@ export const UploadZone: React.FC = () => {
             let duration = 0;
             let thumbnail = '';
             let type: MediaType = 'video';
+            let processedBlob: Blob = file;
+            let processedUrl: string = url;
 
             // Determine media type
-            if (file.type.startsWith('video/')) {
-                type = file.type.includes('gif') ? 'gif' : 'video';
+            if (file.type.startsWith('video/') || file.type === 'image/gif') {
+                // Handle GIF files specially
+                if (file.type === 'image/gif' || file.type.includes('gif')) {
+                    type = 'gif';
 
-                // Get video duration and metadata
-                const video = document.createElement('video');
-                video.src = url;
-
-                await new Promise<void>((resolve) => {
-                    video.onloadedmetadata = () => {
-                        duration = video.duration;
-                        resolve();
-                    };
-                    video.onerror = () => {
-                        console.error('Failed to load video metadata');
-                        resolve();
-                    };
-                });
-
-                setUploadProgress(50);
-
-                // Generate thumbnail using canvas (fallback if FFmpeg not available)
-                try {
+                    // Convert GIF to MP4 if FFmpeg is available
                     if (ffmpegService.isLoaded()) {
-                        console.log('Using FFmpeg for thumbnail...');
-                        thumbnail = await ffmpegService.extractThumbnail(file, 1);
+                        console.log('Converting GIF to video...');
+                        setUploadProgress(25);
+
+                        try {
+                            const result = await ffmpegService.convertGIFToVideo(file, {
+                                loop: 1, // Single loop by default
+                                fps: 15
+                            });
+
+                            processedBlob = result.blob;
+                            processedUrl = URL.createObjectURL(result.blob);
+                            duration = result.duration;
+
+                            console.log('✅ GIF converted to video:', {
+                                duration,
+                                width: result.width,
+                                height: result.height
+                            });
+
+                            setUploadProgress(50);
+                        } catch (error) {
+                            console.error('GIF conversion failed:', error);
+                            showError('Failed to convert GIF. Using as static image.');
+                            // Fall back to treating as image
+                            type = 'image';
+                            duration = 5;
+                        }
                     } else {
-                        console.log('Using Canvas for thumbnail...');
-                        // Use canvas to create thumbnail from video
-                        video.currentTime = Math.min(1, duration / 2);
-                        await new Promise((resolve, reject) => {
-                            const timeout = setTimeout(() => {
-                                reject(new Error('Seek timeout'));
-                            }, 3000);
-                            video.onseeked = () => {
-                                clearTimeout(timeout);
-                                resolve(null);
-                            };
-                            video.onerror = () => {
-                                clearTimeout(timeout);
-                                reject(new Error('Seek error'));
-                            };
-                        });
-                        const canvas = document.createElement('canvas');
-                        canvas.width = 320;
-                        canvas.height = (320 * video.videoHeight) / video.videoWidth || 180;
-                        const ctx = canvas.getContext('2d');
-                        ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
-                        thumbnail = canvas.toDataURL('image/jpeg');
-                        console.log('✅ Thumbnail generated');
+                        // FFmpeg not loaded, treat as static image
+                        console.log('FFmpeg not loaded, treating GIF as image');
+                        type = 'image';
+                        duration = 5;
+                        thumbnail = url;
                     }
-                } catch (error) {
-                    console.error('Thumbnail generation failed:', error);
-                    thumbnail = url; // Fallback to video URL
+                } else {
+                    type = 'video';
+                }
+
+                // Get video duration and metadata (skip if already processed as GIF)
+                if (type !== 'image') {
+                    const video = document.createElement('video');
+                    video.src = processedUrl;
+
+                    await new Promise<void>((resolve) => {
+                        video.onloadedmetadata = () => {
+                            if (type !== 'gif') {
+                                // Only override duration if not already set from GIF conversion
+                                duration = video.duration;
+                            }
+                            resolve();
+                        };
+                        video.onerror = () => {
+                            console.error('Failed to load video metadata');
+                            resolve();
+                        };
+                    });
+
+                    if (type !== 'gif') {
+                        setUploadProgress(50);
+                    }
+
+                    // Generate thumbnail using canvas (fallback if FFmpeg not available)
+                    try {
+                        if (ffmpegService.isLoaded() && type !== 'gif') {
+                            console.log('Using FFmpeg for thumbnail...');
+                            thumbnail = await ffmpegService.extractThumbnail(processedBlob as File, 1);
+                        } else {
+                            console.log('Using Canvas for thumbnail...');
+                            // Use canvas to create thumbnail from video
+                            video.currentTime = Math.min(1, duration / 2);
+                            await new Promise((resolve, reject) => {
+                                const timeout = setTimeout(() => {
+                                    reject(new Error('Seek timeout'));
+                                }, 3000);
+                                video.onseeked = () => {
+                                    clearTimeout(timeout);
+                                    resolve(null);
+                                };
+                                video.onerror = () => {
+                                    clearTimeout(timeout);
+                                    reject(new Error('Seek error'));
+                                };
+                            });
+                            const canvas = document.createElement('canvas');
+                            canvas.width = 320;
+                            canvas.height = (320 * video.videoHeight) / video.videoWidth || 180;
+                            const ctx = canvas.getContext('2d');
+                            ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
+                            thumbnail = canvas.toDataURL('image/jpeg');
+                            console.log('✅ Thumbnail generated');
+                        }
+                    } catch (error) {
+                        console.error('Thumbnail generation failed:', error);
+                        thumbnail = processedUrl; // Fallback to video URL
+                    }
                 }
 
             } else if (file.type.startsWith('audio/')) {
@@ -154,10 +205,10 @@ export const UploadZone: React.FC = () => {
 
             // Get metadata (fallback to basic values if FFmpeg not available)
             let metadata = { width: 0, height: 0, fps: 0, hasAudio: false };
-            if (type === 'video' && ffmpegService.isLoaded()) {
+            if ((type === 'video' || type === 'gif') && ffmpegService.isLoaded()) {
                 try {
                     console.log('Extracting video metadata...');
-                    metadata = await ffmpegService.getVideoMetadata(file);
+                    metadata = await ffmpegService.getVideoMetadata(processedBlob as File);
                     console.log('✅ Metadata extracted:', metadata);
                 } catch (error) {
                     console.error('Failed to get video metadata:', error);
@@ -170,8 +221,8 @@ export const UploadZone: React.FC = () => {
                 id: generateId(),
                 name: file.name,
                 type,
-                url,
-                blob: file,
+                url: processedUrl, // Use processed URL (converted video for GIFs)
+                blob: processedBlob, // Use processed blob (converted video for GIFs)
                 duration,
                 thumbnail,
                 metadata,

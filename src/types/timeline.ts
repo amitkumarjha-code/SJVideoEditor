@@ -1,4 +1,5 @@
 import { TimelineMarker } from './marker';
+import { CaptionTrack } from './caption';
 
 export interface TextStyle {
     fontFamily: string;
@@ -115,5 +116,6 @@ export interface Timeline {
     currentTime: number;
     zoom: number;
     markers: TimelineMarker[];
+    captions: CaptionTrack[];
 }
 

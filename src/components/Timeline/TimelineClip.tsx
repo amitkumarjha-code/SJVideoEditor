@@ -3,6 +3,7 @@ import { useTimelineStore } from '../../stores/timelineStore';
 import { useMediaStore } from '../../stores/mediaStore';
 import { TimelineClip as TimelineClipType } from '../../types/timeline';
 import { timeToPixels, pixelsToTime } from '../../utils/timelineUtils';
+import { snapToGrid, findMagneticSnapTarget } from '../../utils/dragAndDropUtils';
 import { AudioWaveform } from './AudioWaveform';
 
 interface TimelineClipProps {
@@ -17,6 +18,7 @@ export const TimelineClip: React.FC<TimelineClipProps> = ({ clip }) => {
     const [, setIsResizing] = useState<'left' | 'right' | null>(null);
     const [showContextMenu, setShowContextMenu] = useState(false);
     const [contextMenuPos, setContextMenuPos] = useState({ x: 0, y: 0 });
+    const [isDragging, setIsDragging] = useState(false);
 
     const mediaItem = mediaItems.find(m => m.id === clip.mediaId);
     const isSelected = selectedClipId === clip.id;
@@ -85,14 +87,116 @@ export const TimelineClip: React.FC<TimelineClipProps> = ({ clip }) => {
         document.addEventListener('mouseup', handleMouseUp);
     };
 
+    const handleClipDragStart = (e: React.MouseEvent) => {
+        // Don't start drag if clicking on trim handles or buttons
+        if ((e.target as HTMLElement).closest('.trim-handle, button')) {
+            return;
+        }
+
+        e.stopPropagation();
+        selectClip(clip.id);
+        setIsDragging(true);
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const originalLeft = left;
+        const originalStartTime = clip.startTime;
+        const trackElement = clipRef.current?.closest('.timeline-track');
+        const trackRect = trackElement?.getBoundingClientRect();
+
+        const handleMouseMove = (moveEvent: MouseEvent) => {
+            const deltaX = moveEvent.clientX - startX;
+            const deltaY = moveEvent.clientY - startY;
+
+            // Calculate new position with snapping
+            const newLeft = Math.max(0, originalLeft + deltaX);
+            let newStartTime = pixelsToTime(newLeft, timeline.zoom);
+
+            // Apply grid snapping
+            newStartTime = snapToGrid(newStartTime, 0.5);
+
+            // Apply magnetic snapping to other clips
+            const otherClips = timeline.tracks.flatMap(t => t.clips).filter(c => c.id !== clip.id);
+            newStartTime = findMagneticSnapTarget(newStartTime, clip.duration, otherClips, 0.2);
+
+            // Check if we're dragging over a different track
+            if (trackRect && Math.abs(deltaY) > 20) {
+                const allTracks = Array.from(document.querySelectorAll('.timeline-track'));
+                const draggedOverTrack = allTracks.find(track => {
+                    const rect = track.getBoundingClientRect();
+                    return moveEvent.clientY >= rect.top && moveEvent.clientY <= rect.bottom;
+                });
+
+                if (draggedOverTrack) {
+                    const newTrackId = draggedOverTrack.getAttribute('data-track-id');
+                    if (newTrackId && newTrackId !== clip.trackId) {
+                        // Check if track type is compatible
+                        const newTrack = timeline.tracks.find(t => t.id === newTrackId);
+                        const canMove =
+                            (newTrack?.type === 'video' && clip.trackType === 'video') ||
+                            (newTrack?.type === 'audio' && clip.trackType === 'audio') ||
+                            (newTrack?.type === 'text' && clip.trackType === 'text');
+
+                        if (canMove && !newTrack?.locked) {
+                            // Visual feedback could be added here
+                        }
+                    }
+                }
+            }
+
+            // Update clip position (just time for now, track change happens on drop)
+            if (newStartTime !== originalStartTime && newStartTime >= 0) {
+                updateClip(clip.id, { startTime: newStartTime });
+            }
+        };
+
+        const handleMouseUp = (upEvent: MouseEvent) => {
+            setIsDragging(false);
+
+            // Check if we should move to a different track
+            const deltaY = upEvent.clientY - startY;
+            if (Math.abs(deltaY) > 20) {
+                const allTracks = Array.from(document.querySelectorAll('.timeline-track'));
+                const targetTrack = allTracks.find(track => {
+                    const rect = track.getBoundingClientRect();
+                    return upEvent.clientY >= rect.top && upEvent.clientY <= rect.bottom;
+                });
+
+                if (targetTrack) {
+                    const newTrackId = targetTrack.getAttribute('data-track-id');
+                    if (newTrackId && newTrackId !== clip.trackId) {
+                        const newTrack = timeline.tracks.find(t => t.id === newTrackId);
+                        const canMove =
+                            (newTrack?.type === 'video' && clip.trackType === 'video') ||
+                            (newTrack?.type === 'audio' && clip.trackType === 'audio') ||
+                            (newTrack?.type === 'text' && clip.trackType === 'text');
+
+                        if (canMove && !newTrack?.locked) {
+                            // Move clip to new track
+                            updateClip(clip.id, { trackId: newTrackId });
+                        }
+                    }
+                }
+            }
+
+            document.removeEventListener('mousemove', handleMouseMove);
+            document.removeEventListener('mouseup', handleMouseUp);
+        };
+
+        document.addEventListener('mousemove', handleMouseMove);
+        document.addEventListener('mouseup', handleMouseUp);
+    };
+
     return (
         <>
             <div
                 ref={clipRef}
                 onClick={() => selectClip(clip.id)}
+                onMouseDown={handleClipDragStart}
                 onContextMenu={handleContextMenu}
                 className={`
-        absolute h-full rounded cursor-move select-none group
+        absolute h-full rounded select-none group transition-shadow
+        ${isDragging ? 'cursor-grabbing shadow-2xl opacity-80 z-30' : 'cursor-grab'}
         ${isSelected ? 'ring-2 ring-primary-500 z-10' : 'hover:ring-1 hover:ring-gray-400'}
       `}
                 style={{
@@ -105,7 +209,7 @@ export const TimelineClip: React.FC<TimelineClipProps> = ({ clip }) => {
                 {isSelected && (
                     <div
                         onMouseDown={(e) => handleTrimStart(e, 'left')}
-                        className="absolute left-0 top-0 w-2 h-full bg-white bg-opacity-0 hover:bg-opacity-30 cursor-ew-resize z-20 flex items-center"
+                        className="trim-handle absolute left-0 top-0 w-2 h-full bg-white bg-opacity-0 hover:bg-opacity-30 cursor-ew-resize z-20 flex items-center"
                         style={{ marginLeft: '-2px' }}
                     >
                         <div className="w-1 h-8 bg-white rounded-full mx-auto opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -156,7 +260,7 @@ export const TimelineClip: React.FC<TimelineClipProps> = ({ clip }) => {
                 {isSelected && (
                     <div
                         onMouseDown={(e) => handleTrimStart(e, 'right')}
-                        className="absolute right-0 top-0 w-2 h-full bg-white bg-opacity-0 hover:bg-opacity-30 cursor-ew-resize z-20 flex items-center"
+                        className="trim-handle absolute right-0 top-0 w-2 h-full bg-white bg-opacity-0 hover:bg-opacity-30 cursor-ew-resize z-20 flex items-center"
                         style={{ marginRight: '-2px' }}
                     >
                         <div className="w-1 h-8 bg-white rounded-full mx-auto opacity-0 group-hover:opacity-100 transition-opacity" />
